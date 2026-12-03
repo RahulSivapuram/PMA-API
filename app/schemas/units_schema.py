@@ -1,0 +1,28 @@
+from decimal import Decimal
+from typing import Literal
+from pydantic import BaseModel, Field, field_validator
+
+
+class UnitIn(BaseModel):
+    unit_number: str = Field(max_length=30)
+    floor_number: int = Field(ge=-10, le=200)
+    unit_type: str | None = Field(default=None, max_length=50)
+    area_sqft: Decimal | None = Field(default=None, ge=0)
+    monthly_rent: Decimal = Field(default=0, ge=0)
+    maintenance_charge: Decimal = Field(default=0, ge=0)
+    parking_slot: str | None = Field(default=None, max_length=30)
+    status: Literal["vacant", "maintenance"] = "vacant"
+    security_deposit: Decimal = Field(default=0, ge=0)
+    furnishing: str | None = Field(max_length=80)
+
+    @field_validator("unit_number")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be empty")
+        return v
+
+
+class UnitsCreateRequest(BaseModel):
+    units: list[UnitIn] = Field(min_length=1, max_length=500)
