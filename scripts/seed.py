@@ -16,8 +16,8 @@ from app.core.security import hash_password
 
 
 async def main():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # async with engine.begin() as conn:
+    #     await conn.run_sync(Base.metadata.create_all)
 
     async with AsyncSessionLocal() as db:
         # roles
