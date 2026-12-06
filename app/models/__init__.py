@@ -1,3 +1,4 @@
+from app.models import *
 from app.models.owner import Owner
 from app.models.role import Role, RoleType
 from app.models.user import User, RefreshToken
