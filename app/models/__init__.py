@@ -7,3 +7,5 @@ from app.models.tenants import Tenant
 from app.models.rent import RentDue, RentPayment
 from app.models.expenses import Expense
 from app.models.utilities import Meter, MeterReading
+
+from app.models.montlyclosing import MonthClosing

@@ -6,6 +6,7 @@ import app.models
 from app.api.routes import (
     auth,
     buildings_routes,
+    closing_router,
     expenses_router,
     owners_routes,
     profitability_router,
@@ -41,6 +42,7 @@ app.include_router(expenses_router.router, prefix="/api/v1")
 app.include_router(reports_router.router, prefix="/api/v1")
 app.include_router(utilities_router.router, prefix="/api/v1")
 app.include_router(profitability_router.router, prefix="/api/v1")
+app.include_router(closing_router.router, prefix="/api/v1")
 
 
 @app.get("/health")

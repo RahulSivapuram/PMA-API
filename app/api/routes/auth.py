@@ -49,6 +49,19 @@ CAN_CREATE = {
 }
 
 
+@router.get("/me")
+async def me(current: User = Depends(get_current_user)):
+    full = current.role.role_name in (RoleType.super_admin, RoleType.admin)
+    pages = [
+        p if isinstance(p, str) else p.get("key") for p in (current.role.pages or [])
+    ]
+    return {
+        "role": current.role.role_name.value,
+        "all_pages": full,
+        "pages": [] if full else pages,
+    }
+
+
 @router.post("/create_user", status_code=201)
 async def create_user(
     body: CreateUserRequest,
@@ -151,11 +164,6 @@ async def logout_all(
     ):
         t.revoked = True
     await db.commit()
-
-
-@router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)):
-    return user
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)

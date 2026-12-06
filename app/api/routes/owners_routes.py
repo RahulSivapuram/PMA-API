@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.deps import require_roles
 from app.database.session import get_db
 from app.models.building import Building
-from app.models.owner import Owner
+from app.models.owner import Owner, OwnerSettings
 from app.models.role import RoleType
 
 from app.models.unit import Unit
@@ -25,6 +25,7 @@ async def addOwner(
     body: AddOwnerRequest,
     crole: str,
     db: AsyncSession = Depends(get_db),
+    current: User = Depends(require_roles(RoleType.super_admin)),
 ):
     try:
 
@@ -38,10 +39,16 @@ async def addOwner(
                 "Owner creation failed: email already registered",
             )
 
-        new_owner = Owner(**body.model_dump())
+        new_owner = Owner(id=current.id, **body.model_dump())
         db.add(new_owner)
+        await db.flush()
+
+        await db.execute(
+            update(User)
+            .where(User.id == current.id, User.owner_id.is_(None))
+            .values(owner_id=new_owner.id)
+        )
         await db.commit()
-        await db.refresh(new_owner)
 
         return {"message": "Owner created successfully"}
 
@@ -84,3 +91,31 @@ async def get_owners(
         owners_data.append(owner)
 
     return owners_data
+
+
+async def _my_owner(db: AsyncSession, user: User) -> Owner:
+    owner = await db.get(Owner, user.owner_id) if user.owner_id else None
+    if owner is None:
+        raise HTTPException(404, "No owner is linked to this account")
+    return owner
+
+
+@router.get("/me", response_model=OwnerSettings)
+async def get_my_owner(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(RoleType.super_admin, RoleType.admin)),
+):
+    return await _my_owner(db, user)
+
+
+@router.put("/me", response_model=OwnerSettings)
+async def update_my_owner(
+    body: OwnerSettings,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_roles(RoleType.super_admin, RoleType.admin)),
+):
+    owner = await _my_owner(db, user)
+    for k, v in body.model_dump().items():
+        setattr(owner, k, v)
+    await db.commit()
+    return owner

@@ -17,6 +17,7 @@ from app.schemas.building_schema import (
     BuildingCreateRequest,
     BuildingListOut,
     BuildingOut,
+    BuildingUpdateRequest,
     FloorOut,
 )
 from sqlalchemy.orm import selectinload
@@ -105,6 +106,80 @@ async def add_building(
     except SQLAlchemyError:
         await db.rollback()
         raise HTTPException(500, "Building creation failed")
+
+
+@router.put("/update_building/{building_id}")
+async def update_building(
+    building_id: int,
+    body: BuildingUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current: User = Depends(require_roles(RoleType.super_admin, RoleType.admin)),
+):
+    try:
+        building = await db.get(Building, building_id)
+
+        if not building or (
+            current.owner_id is not None and building.owner_id != current.owner_id
+        ):
+            raise HTTPException(404, "Building not found")
+
+        data = body.model_dump(exclude_unset=True)
+
+        if data.get("name") is not None:
+            name = data["name"].strip()
+            if len(name) < 2:
+                raise HTTPException(400, "Name is too short")
+            if await db.scalar(
+                select(Building.id).where(
+                    Building.owner_id == building.owner_id,
+                    Building.name == name,
+                    Building.id != building.id,
+                )
+            ):
+                raise HTTPException(409, "A building with this name already exists")
+            building.name = name
+
+        if data.get("location") is not None:
+            location = data["location"].strip()
+            if not location:
+                raise HTTPException(400, "Location is required")
+            building.location = location
+
+        if data.get("building_type") is not None:
+            building.building_type = data["building_type"]
+
+        if data.get("amenities") is not None:
+            building.amenities = data["amenities"]
+
+        if "manager_id" in data:
+            if data["manager_id"] is None:
+                building.manager_id = None
+            else:
+                mgr = await db.scalar(
+                    select(User)
+                    .join(Role)
+                    .where(
+                        User.id == data["manager_id"],
+                        User.owner_id == building.owner_id,
+                        Role.role_name == RoleType.manager,
+                    )
+                )
+                if not mgr:
+                    raise HTTPException(400, "Invalid manager")
+                building.manager_id = mgr.id
+
+        await db.commit()
+        return {"message": "Building updated successfully", "id": building.id}
+
+    except HTTPException:
+        await db.rollback()
+        raise
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(409, "Update failed: duplicate or invalid data")
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(500, "Update failed")
 
 
 @router.get("/get_buildings", response_model=BuildingListOut)

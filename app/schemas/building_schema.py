@@ -70,3 +70,11 @@ class FloorOut(BaseModel):
     id: int
     floor_number: int
     label: str
+
+
+class BuildingUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2)
+    building_type: BuildingType | None = None
+    location: str | None = None
+    manager_id: int | None = None
+    amenities: list[str] | None = None

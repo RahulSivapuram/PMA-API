@@ -3,6 +3,8 @@ import os
 
 from dotenv import load_dotenv
 
+from app.core.permissions import DEFAULT_ROLE_PAGES
+
 load_dotenv()
 
 from sqlalchemy import select
@@ -19,10 +21,20 @@ async def main():
 
     async with AsyncSessionLocal() as db:
         # roles
+
         for rt in RoleType:
-            existing = await db.scalar(select(Role).where(Role.role_name == rt))
-            if not existing:
-                db.add(Role(role_name=rt, pages=[]))
+            role = await db.scalar(select(Role).where(Role.role_name == rt))
+
+            if not role:
+                db.add(
+                    Role(
+                        role_name=rt,
+                        pages=DEFAULT_ROLE_PAGES[rt],
+                        buildings=[],
+                    )
+                )
+                print(f"{rt.value} role created")
+
         await db.flush()
 
         sa_role = await db.scalar(
@@ -35,6 +47,7 @@ async def main():
             db.add(
                 User(
                     owner_id=None,
+                    phone=os.environ["SUPERADMIN_PHONE"],
                     full_name=os.environ["SUPERADMIN_NAME"],
                     email=os.environ["SUPERADMIN_EMAIL"].lower(),
                     password_hash=hash_password(os.environ["SUPERADMIN_PASSWORD"]),

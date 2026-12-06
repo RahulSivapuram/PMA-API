@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict, computed_field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
+
+from app.models.role import RoleType
 
 
 class RoleOut(BaseModel):
@@ -22,3 +24,18 @@ class UserOut(BaseModel):
     @property
     def all_buildings(self) -> bool:
         return self.role.role_name == "Owner"
+
+
+class UpdateUserRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=150)
+    email: EmailStr
+    phone: str = Field(min_length=10, max_length=20)
+
+
+class UpdateUserRoleRequest(BaseModel):
+    role_name: RoleType
+
+
+class UpdateRoleRequest(BaseModel):
+    buildings: list[int] = Field(default_factory=list)
+    pages: list[str] = Field(default_factory=list)
