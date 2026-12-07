@@ -22,6 +22,8 @@ from app.schemas.building_schema import (
 )
 from sqlalchemy.orm import selectinload
 
+from app.schemas.units_schema import FloorCreate
+
 router = APIRouter(prefix="/buildings", tags=["buildings"])
 
 
@@ -35,7 +37,9 @@ def _to_out(b: Building) -> BuildingOut:
 async def add_building(
     body: BuildingCreateRequest,
     db: AsyncSession = Depends(get_db),
-    current: User = Depends(require_roles(RoleType.super_admin, RoleType.admin)),
+    current: User = Depends(
+        require_roles(RoleType.super_admin, RoleType.admin, RoleType.manager)
+    ),
 ):
     try:
 
@@ -113,7 +117,9 @@ async def update_building(
     building_id: int,
     body: BuildingUpdateRequest,
     db: AsyncSession = Depends(get_db),
-    current: User = Depends(require_roles(RoleType.super_admin, RoleType.admin)),
+    current: User = Depends(
+        require_roles(RoleType.super_admin, RoleType.admin, RoleType.manager)
+    ),
 ):
     try:
         building = await db.get(Building, building_id)
@@ -269,3 +275,50 @@ async def get_floors(
         .order_by(Floor.floor_number.desc())
     )
     return floors.all()
+
+
+@router.post("/{building_id}/floors", response_model=list[FloorOut], status_code=201)
+async def add_floors(
+    building_id: int,
+    body: FloorCreate,
+    db: AsyncSession = Depends(get_db),
+    current: User = Depends(
+        require_roles(RoleType.super_admin, RoleType.admin, RoleType.manager)
+    ),
+):
+    b = await db.get(Building, building_id)
+
+    if not b or (current.owner_id is not None and b.owner_id != current.owner_id):
+        raise HTTPException(404, "Building not found")
+
+    if current.role.role_name == RoleType.manager and b.manager_id != current.id:
+        raise HTTPException(403, "Not your building")
+
+    floor_numbers = list(range(body.from_floor, body.to_floor + 1))
+
+    # Check existing floors
+    existing = await db.scalars(
+        select(Floor.floor_number).where(
+            Floor.building_id == building_id, Floor.floor_number.in_(floor_numbers)
+        )
+    )
+
+    existing_numbers = set(existing.all())
+
+    if existing_numbers:
+        raise HTTPException(409, f"Floors already exist: {sorted(existing_numbers)}")
+
+    new_floors = [
+        Floor(building_id=building_id, floor_number=number) for number in floor_numbers
+    ]
+
+    db.add_all(new_floors)
+
+    b.total_floors = max(b.total_floors or 0, body.to_floor)
+
+    await db.commit()
+
+    for floor in new_floors:
+        await db.refresh(floor)
+
+    return new_floors

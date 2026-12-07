@@ -61,7 +61,6 @@ class TenantIn(BaseModel):
     email: str | None = None
     id_type: str | None = None
     id_number: str | None = None
-    works_at: str | None = None
     occupants: int = Field(default=1, ge=1)
     lease_start: date
     lease_end: date
@@ -103,7 +102,6 @@ def _out(t: Tenant, unit_number: str, building_name: str) -> dict:
         "email": t.email,
         "id_type": t.id_type,
         "id_number": t.id_number,
-        "works_at": t.works_at,
         "occupants": t.occupants,
         "lease_start": t.lease_start,
         "lease_end": t.lease_end,

@@ -30,7 +30,9 @@ router = APIRouter(prefix="/users_roles", tags=["usersndroles"])
 @router.get("/getroles", response_model=list[RoleOut])
 async def list_roles(
     db: AsyncSession = Depends(get_db),
-    current: User = Depends(require_roles(RoleType.super_admin, RoleType.admin)),
+    current: User = Depends(
+        require_roles(RoleType.super_admin, RoleType.admin, RoleType.manager)
+    ),
 ):
     result = await db.scalars(select(Role).order_by(Role.role_id))
     return result.all()
@@ -39,7 +41,9 @@ async def list_roles(
 @router.get("/getusers", response_model=list[UserOut])
 async def list_users(
     db: AsyncSession = Depends(get_db),
-    current: User = Depends(require_roles(RoleType.super_admin, RoleType.admin)),
+    current: User = Depends(
+        require_roles(RoleType.super_admin, RoleType.admin, RoleType.manager)
+    ),
 ):
     stmt = select(User).options(joinedload(User.role))
     result = await db.execute(stmt)
@@ -256,7 +260,7 @@ async def change_password(
         current.owner_id is not None and target.owner_id != current.owner_id
     ):
         raise HTTPException(404, "User not found")
-    if target.id == current.id:
+    if target.id == current.id and current.role.role_name != RoleType.super_admin:
         raise HTTPException(400, "Use change my password for your own account")
     if (
         target.role.role_name in (RoleType.super_admin, RoleType.admin)

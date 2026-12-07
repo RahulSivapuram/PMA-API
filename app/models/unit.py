@@ -48,14 +48,12 @@ class Unit(Base, TimestampMixin):
     furnishing: Mapped[str | None] = mapped_column(String(80))
     unit_number: Mapped[str] = mapped_column(String(30), nullable=False)
     unit_type: Mapped[str | None] = mapped_column(String(50))  # Office
-    area_sqft: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     monthly_rent: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=0, server_default="0"
     )
     maintenance_charge: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=0, server_default="0"
     )
-    parking_slot: Mapped[str | None] = mapped_column(String(30))
     status: Mapped[UnitStatus] = mapped_column(
         _enum(UnitStatus),
         nullable=False,

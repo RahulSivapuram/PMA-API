@@ -30,7 +30,6 @@ class Tenant(Base, TimestampMixin):
     email: Mapped[str | None] = mapped_column(String(255))
     id_type: Mapped[str | None] = mapped_column(String(30))
     id_number: Mapped[str | None] = mapped_column(String(50))
-    works_at: Mapped[str | None] = mapped_column(String(150))
     occupants: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     lease_start: Mapped[date] = mapped_column(Date, nullable=False)
     lease_end: Mapped[date] = mapped_column(Date, nullable=False)
