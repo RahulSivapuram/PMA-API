@@ -59,10 +59,8 @@ class TenantIn(BaseModel):
     activate: bool = False
     name: str = Field(max_length=150)
     mobile: str
-    email: str | None = None
     id_type: str | None = None
     id_number: str | None = None
-    occupants: int = Field(default=1, ge=1)
     lease_start: date
     lease_end: date
     monthly_rent: Decimal = Field(gt=0)
@@ -100,10 +98,8 @@ def _out(t: Tenant, unit_number: str, building_name: str) -> dict:
         "unit_number": unit_number,
         "name": t.name,
         "mobile": t.mobile,
-        "email": t.email,
         "id_type": t.id_type,
         "id_number": t.id_number,
-        "occupants": t.occupants,
         "lease_start": t.lease_start,
         "lease_end": t.lease_end,
         "monthly_rent": float(t.monthly_rent),

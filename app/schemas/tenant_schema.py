@@ -12,7 +12,6 @@ class TenantUpdate(BaseModel):
     email: str | None = None
     id_type: str | None = None
     id_number: str | None = None
-    occupants: int | None = Field(default=None, ge=1)
     lease_start: date | None = None
     lease_end: date | None = None
     monthly_rent: Decimal | None = Field(default=None, gt=0)
