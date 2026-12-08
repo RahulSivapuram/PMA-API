@@ -8,13 +8,14 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from pathlib import Path as FilePath
 from app.api.deps import require_roles
 from app.api.routes.units_router import building_for
 from app.database.session import get_db
 from app.models.building import Building
+from app.models.rent import RentDue, RentPayment
 from app.models.role import RoleType
 from app.models.tenants import Tenant, TenantStatus
 from app.models.unit import Unit, UnitStatus
@@ -213,6 +214,23 @@ async def end_lease(
     t, unit = await _tenant_for(db, tenant_id, current)
     if t.status == TenantStatus.ended:
         raise HTTPException(400, "Lease already ended")
+
+    dues = await db.scalar(
+        select(func.coalesce(func.sum(RentDue.amount), 0)).where(
+            RentDue.tenant_id == t.id
+        )
+    )
+    paid = await db.scalar(
+        select(func.coalesce(func.sum(RentPayment.amount), 0))
+        .join(RentDue, RentDue.id == RentPayment.due_id)
+        .where(RentDue.tenant_id == t.id)
+    )
+    if dues - paid > 0:
+        raise HTTPException(
+            400,
+            f"Rent of ₹{dues - paid:,.0f} is still pending. Clear all dues before ending the lease.",
+        )
+
     if t.status == TenantStatus.active and unit and unit.tenant_id == t.id:
         unit.status = UnitStatus.vacant
         unit.tenant_id = None
