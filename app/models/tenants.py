@@ -36,6 +36,10 @@ class Tenant(Base, TimestampMixin):
     maintenance_charge: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=0
     )
+
+    parking_charge: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=0, server_default="0"
+    )
     rent_due_day: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=5)
     annual_hike_pct: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), nullable=False, default=0

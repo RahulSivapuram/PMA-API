@@ -65,6 +65,7 @@ class TenantIn(BaseModel):
     lease_end: date
     monthly_rent: Decimal = Field(gt=0)
     maintenance_charge: Decimal = Field(default=0, ge=0)
+    parking_charge: Decimal | None = Field(default=None, ge=0)
     rent_due_day: int = Field(default=5, ge=1, le=28)
     annual_hike_pct: Decimal = Field(default=0, ge=0, le=100)
     security_deposit: Decimal = Field(default=0, ge=0)
@@ -104,6 +105,7 @@ def _out(t: Tenant, unit_number: str, building_name: str) -> dict:
         "lease_end": t.lease_end,
         "monthly_rent": float(t.monthly_rent),
         "maintenance_charge": float(t.maintenance_charge),
+        "parking_charge": float(t.parking_charge),
         "rent_due_day": t.rent_due_day,
         "annual_hike_pct": float(t.annual_hike_pct),
         "security_deposit": float(t.security_deposit),
@@ -167,6 +169,8 @@ async def add_tenant(
         raise HTTPException(409, f"Unit {unit.unit_number} is no longer vacant")
 
     data = body.model_dump(exclude={"activate"})
+    if data.get("parking_charge") is None:
+        data["parking_charge"] = unit.parking_fees
     data["documents"] = [
         {"key": d["key"], "received": bool(d.get("received"))}
         for d in body.documents
@@ -224,7 +228,7 @@ async def end_lease(
     if dues - paid > 0:
         raise HTTPException(
             400,
-            f"Rent of ₹{dues - paid:,.0f} is still pending. Clear all dues before ending the lease.",
+            f"₹{dues - paid:,.0f} is still pending (rent or other charges). Clear all dues before ending the lease.",
         )
 
     if t.status == TenantStatus.active and unit and unit.tenant_id == t.id:
@@ -288,6 +292,7 @@ async def update_tenant(
     return await _detail(db, t, unit)
 
 
+# documents
 @router.put("/{tenant_id}/documents")
 async def update_documents(
     tenant_id: int,

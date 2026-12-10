@@ -74,8 +74,10 @@ async def add_units(
             unit_type=u.unit_type,
             monthly_rent=u.monthly_rent,
             maintenance_charge=u.maintenance_charge,
+            parking_fees=u.parking_fees,
+            deposit_months=u.deposit_months,
             status=UnitStatus(u.status),
-            security_deposit=u.security_deposit,
+            security_deposit=u.monthly_rent * u.deposit_months,
             furnishing=u.furnishing,
         )
         for u in body.units
@@ -93,7 +95,12 @@ async def get_units(
     ),
 ):
     stmt = (
-        select(Unit, Floor.floor_number, Building.name)
+        select(
+            Unit,
+            Floor.floor_number,
+            Building.name,
+            Tenant.name,
+        )
         .join(Floor, Floor.id == Unit.floor_id)
         .join(Building, Building.id == Unit.building_id)
         .where(Building.is_active.is_(True))
@@ -117,8 +124,13 @@ async def get_units(
             "unit_type": u.unit_type,
             "monthly_rent": float(u.monthly_rent),
             "maintenance_charge": float(u.maintenance_charge),
+            "parking_fees": float(u.parking_fees),
+            "deposit_months": u.deposit_months,
+            "security_deposit": float(u.security_deposit),
+            "furnishing": u.furnishing,
             "status": u.status.value,
             "tenant_id": u.tenant_id,
+            "tenant_name": tenant_name,
         }
-        for u, fnum, bname in (await db.execute(stmt)).all()
+        for u, fnum, bname, tenant_name in (await db.execute(stmt)).all()
     ]

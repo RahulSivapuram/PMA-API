@@ -153,7 +153,7 @@ async def raise_rent(
             tenant_id=t.id,
             month=body.month,
             kind="Rent",
-            amount=t.monthly_rent + t.maintenance_charge,
+            amount=t.monthly_rent + t.maintenance_charge + t.parking_charge,
             due_date=date(y, m, min(t.rent_due_day, 28)),
         )
         for t in tenants

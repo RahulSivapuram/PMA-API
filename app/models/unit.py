@@ -54,6 +54,19 @@ class Unit(Base, TimestampMixin):
     maintenance_charge: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=0, server_default="0"
     )
+    parking_fees: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2),
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+
+    deposit_months: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=2,
+        server_default="2",
+    )
     status: Mapped[UnitStatus] = mapped_column(
         _enum(UnitStatus),
         nullable=False,
@@ -68,3 +81,14 @@ class Unit(Base, TimestampMixin):
 
     building = relationship("Building", back_populates="units")
     floor = relationship("Floor", back_populates="units", viewonly=True)
+
+    CheckConstraint(
+        """
+    monthly_rent >= 0
+    AND maintenance_charge >= 0
+    AND parking_fees >= 0
+    AND security_deposit >= 0
+    AND deposit_months >= 1
+    """,
+        name="ck_units_amounts_nonneg",
+    ),

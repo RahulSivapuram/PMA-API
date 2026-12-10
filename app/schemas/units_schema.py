@@ -1,17 +1,26 @@
 from decimal import Decimal
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class UnitIn(BaseModel):
     unit_number: str = Field(max_length=30)
     floor_number: int = Field(ge=-10, le=200)
+
     unit_type: str | None = Field(default=None, max_length=50)
-    monthly_rent: Decimal = Field(default=0, ge=0)
-    maintenance_charge: Decimal = Field(default=0, ge=0)
+
+    monthly_rent: Decimal = Field(default=Decimal("0"), ge=0)
+    maintenance_charge: Decimal = Field(default=Decimal("0"), ge=0)
+    parking_fees: Decimal = Field(default=Decimal("0"), ge=0)
+
+    deposit_months: int = Field(default=2, ge=1)
+
     status: Literal["vacant", "maintenance"] = "vacant"
-    security_deposit: Decimal = Field(default=0, ge=0)
-    furnishing: str | None = Field(max_length=80)
+
+    security_deposit: Decimal = Field(default=Decimal("0"), ge=0)
+
+    furnishing: str | None = Field(default=None, max_length=80)
 
     @field_validator("unit_number")
     @classmethod
@@ -24,9 +33,6 @@ class UnitIn(BaseModel):
 
 class UnitsCreateRequest(BaseModel):
     units: list[UnitIn] = Field(min_length=1, max_length=500)
-
-
-from pydantic import BaseModel, Field, model_validator
 
 
 class FloorCreate(BaseModel):
