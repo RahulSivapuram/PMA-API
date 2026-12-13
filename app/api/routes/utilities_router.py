@@ -136,7 +136,12 @@ async def make_bill(
     prev = latest.current_reading if latest else m.opening_reading
     if body.reading < prev:
         raise HTTPException(422, "Reading is below the last reading.")
-    charge = (body.reading - prev) * m.rate_per_unit + m.fixed_charge
+    units = body.reading - prev
+
+    if units == 0:
+        charge = m.fixed_charge
+    else:
+        charge = units * m.rate_per_unit
     tenant = _tenant_name(m.unit) if m.unit and m.unit.tenant_id else None
     r = MeterReading(
         meter_id=m.id,

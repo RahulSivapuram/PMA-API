@@ -77,7 +77,11 @@ async def add_units(
             parking_fees=u.parking_fees,
             deposit_months=u.deposit_months,
             status=UnitStatus(u.status),
-            security_deposit=u.monthly_rent * u.deposit_months,
+            security_deposit=(
+                u.security_deposit
+                if u.security_deposit is not None
+                else u.monthly_rent * u.deposit_months
+            ),
             furnishing=u.furnishing,
         )
         for u in body.units

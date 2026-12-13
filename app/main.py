@@ -8,6 +8,7 @@ from app.api.routes import (
     buildings_routes,
     closing_router,
     expenses_router,
+    
     owners_routes,
     profitability_router,
     rent_router,

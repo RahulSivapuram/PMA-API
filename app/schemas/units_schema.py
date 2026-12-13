@@ -14,7 +14,7 @@ class UnitIn(BaseModel):
     maintenance_charge: Decimal = Field(default=Decimal("0"), ge=0)
     parking_fees: Decimal = Field(default=Decimal("0"), ge=0)
 
-    deposit_months: int = Field(default=2, ge=1)
+    deposit_months: int = Field(default=0)
 
     status: Literal["vacant", "maintenance"] = "vacant"
 

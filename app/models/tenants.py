@@ -56,3 +56,4 @@ class Tenant(Base, TimestampMixin):
     status: Mapped[TenantStatus] = mapped_column(
         _enum(TenantStatus), nullable=False, default=TenantStatus.draft
     )
+    deposit_refund: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
