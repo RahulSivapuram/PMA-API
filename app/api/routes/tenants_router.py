@@ -30,13 +30,11 @@ import boto3
 from botocore.config import Config
 from fastapi.responses import StreamingResponse
 
-
 load_dotenv()
 
 
 router = APIRouter(prefix="/tenants", tags=["tenants"])
 ROLES = (RoleType.super_admin, RoleType.admin, RoleType.manager)
-
 
 
 s3 = boto3.client(
@@ -56,8 +54,6 @@ def _delete(key: str):
 MAX_BYTES = 5 * 1024 * 1024
 KEY_RE = re.compile(r"[a-z0-9_-]{1,40}")
 MIME = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".png": "image/png"}
-
-
 
 
 class TenantIn(BaseModel):
@@ -95,13 +91,20 @@ class TenantIn(BaseModel):
             raise ValueError("Mobile must be exactly 10 digits")
         return v
 
+
 class ExtraPayIn(BaseModel):
     amount: Decimal = Field(gt=0)
     mode: str = Field(max_length=30)
     reference: str | None = Field(default=None, max_length=100)
 
 
-#---------------------------helper fucntions --------------------------------
+class RefundPaidIn(BaseModel):
+    mode: str = Field(max_length=30)
+    reference: str | None = Field(default=None, max_length=100)
+
+
+# ---------------------------helper fucntions --------------------------------
+
 
 def _sniff(data: bytes) -> str | None:
     """Detect the type from the file's first bytes, not the client's claim."""
@@ -119,6 +122,7 @@ def _public_docs(t: Tenant) -> list[dict]:
         {**{k: v for k, v in d.items() if k != "path"}, "hasFile": bool(d.get("path"))}
         for d in t.documents
     ]
+
 
 def _out(t: Tenant, unit_number: str, building_name: str) -> dict:
     return {
@@ -140,6 +144,10 @@ def _out(t: Tenant, unit_number: str, building_name: str) -> dict:
         "annual_hike_pct": float(t.annual_hike_pct),
         "security_deposit": float(t.security_deposit),
         "deposit_received": float(t.deposit_received),
+        "deposit_refund": float(t.deposit_refund or 0),
+        "refund_paid_on": t.refund_paid_on,
+        "refund_mode": t.refund_mode,
+        "refund_reference": t.refund_reference,
         "deposit_mode": t.deposit_mode,
         "deposit_date": t.deposit_date,
         "documents": _public_docs(t),
@@ -157,6 +165,7 @@ async def _tenant_for(db: AsyncSession, tenant_id: int, current: User):
     unit = await db.get(Unit, t.unit_id)
     return t, unit
 
+
 def due_amount(t: Tenant, ym: str, until: date | None = None) -> Decimal:
     y, m = map(int, ym.split("-"))
     first, last = date(y, m, 1), date(y, m, monthrange(y, m)[1])
@@ -168,9 +177,11 @@ def due_amount(t: Tenant, ym: str, until: date | None = None) -> Decimal:
     rent = (t.monthly_rent * days / last.day).quantize(Decimal("1"), ROUND_HALF_UP)
     return rent + t.maintenance_charge + t.parking_charge
 
+
 async def _detail(db: AsyncSession, t: Tenant, unit: Unit) -> dict:
     b = await db.get(Building, t.building_id)
     return _out(t, unit.number if False else unit.unit_number, b.name)
+
 
 def _next_month(ym: str) -> str:
     y, m = map(int, ym.split("-"))
@@ -235,9 +246,7 @@ def due_breakdown(
 
     days = (end - start).days + 1
 
-    rent = (
-        t.monthly_rent * days / last.day
-    ).quantize(Decimal("1"), ROUND_HALF_UP)
+    rent = (t.monthly_rent * days / last.day).quantize(Decimal("1"), ROUND_HALF_UP)
 
     maintenance = t.maintenance_charge
     parking = t.parking_charge
@@ -261,7 +270,7 @@ async def _settlement(db: AsyncSession, t: Tenant):
     return spent, extra, owed, refund
 
 
-#-----------------------------------------routes---------------------------------------------------------------
+# -----------------------------------------routes---------------------------------------------------------------
 
 
 @router.get("/get_tenants")
@@ -390,7 +399,7 @@ async def update_tenant(
     return await _detail(db, t, unit)
 
 
-#---------------------------------------------------- documents-------------------------------------------------------
+# ---------------------------------------------------- documents-------------------------------------------------------
 @router.put("/{tenant_id}/documents")
 async def update_documents(
     tenant_id: int,
@@ -462,10 +471,10 @@ async def upload_document(
     try:
         await db.commit()
     except Exception:
-        await _delete(rel)         
+        await _delete(rel)
         raise
     if old_path:
-        await _delete(old_path) 
+        await _delete(old_path)
     return {"documents": _public_docs(t)}
 
 
@@ -521,8 +530,27 @@ async def remove_document_file(
     return {"documents": _public_docs(t)}
 
 
+# -----------------------------------end lease routes ---------------------------------------------------------------
 
-#-----------------------------------end lease routes ---------------------------------------------------------------
+
+@router.post("/{tenant_id}/refund_paid")
+async def refund_paid(
+    tenant_id: int,
+    body: RefundPaidIn,
+    db: AsyncSession = Depends(get_db),
+    current: User = Depends(require_roles(*ROLES)),
+):
+    t, _ = await _tenant_for(db, tenant_id, current)
+    if t.status != TenantStatus.ended or not t.deposit_refund:
+        raise HTTPException(400, "No refund to record")
+    if t.refund_paid_on:
+        raise HTTPException(400, "Refund already recorded")
+    t.refund_paid_on = date.today()
+    t.refund_mode = body.mode
+    t.refund_reference = body.reference
+    await db.commit()
+    return {"ok": True}
+
 
 @router.post("/{tenant_id}/end_lease")
 async def end_lease(
@@ -557,7 +585,7 @@ async def end_lease(
     )
     if dues - paid > 0:
         pending = dues - paid
-        await db.commit()  
+        await db.commit()
         raise HTTPException(
             400,
             f"₹{pending:,.0f} is still pending (rent or other charges). Clear all dues before ending the lease.",
@@ -585,6 +613,7 @@ async def end_lease(
     await db.commit()
     return {"status": "ended", "refund": float(refund)}
 
+
 @router.get("/{tenant_id}/settlement")
 async def settlement(
     tenant_id: int,
@@ -594,7 +623,9 @@ async def settlement(
     t, _ = await _tenant_for(db, tenant_id, current)
     spent, extra, owed, refund = await _settlement(db, t)
     exps = await db.scalars(
-        select(TenantExpense).where(TenantExpense.tenant_id == t.id).order_by(TenantExpense.id)
+        select(TenantExpense)
+        .where(TenantExpense.tenant_id == t.id)
+        .order_by(TenantExpense.id)
     )
     pays = await db.scalars(
         select(TenantExpensePayment)
@@ -603,15 +634,27 @@ async def settlement(
     )
     return {
         "expenses": [
-            {"id": e.id, "category": e.category, "description": e.description,
-             "amount": float(e.amount)} for e in exps
+            {
+                "id": e.id,
+                "category": e.category,
+                "description": e.description,
+                "amount": float(e.amount),
+            }
+            for e in exps
         ],
         "payments": [
-            {"id": p.id, "amount": float(p.amount), "paid_on": p.paid_on, "mode": p.mode}
+            {
+                "id": p.id,
+                "amount": float(p.amount),
+                "paid_on": p.paid_on,
+                "mode": p.mode,
+            }
             for p in pays
         ],
-        "spent": float(spent), "extraPaid": float(extra),
-        "owed": float(owed), "refund": float(refund),
+        "spent": float(spent),
+        "extraPaid": float(extra),
+        "owed": float(owed),
+        "refund": float(refund),
     }
 
 
@@ -640,11 +683,18 @@ async def add_tenant_expense(
         await asyncio.to_thread(
             s3.put_object, Bucket=BUCKET, Key=rel, Body=data, ContentType=MIME[ext]
         )
-    db.add(TenantExpense(tenant_id=t.id, category=category.strip(),
-                         description=description.strip(), amount=amount,
-                         receipt_path=rel))
+    db.add(
+        TenantExpense(
+            tenant_id=t.id,
+            category=category.strip(),
+            description=description.strip(),
+            amount=amount,
+            receipt_path=rel,
+        )
+    )
     await db.commit()
     return {"ok": True}
+
 
 @router.post("/{tenant_id}/tenant_expense_payments", status_code=201)
 async def pay_extra(
@@ -661,9 +711,14 @@ async def pay_extra(
         raise HTTPException(400, "Nothing is owed")
     if body.amount > owed:
         raise HTTPException(400, f"Amount exceeds the ₹{owed:,.0f} owed")
-    db.add(TenantExpensePayment(
-        tenant_id=t.id, amount=body.amount, paid_on=date.today(),
-        mode=body.mode, reference=body.reference,
-    ))
+    db.add(
+        TenantExpensePayment(
+            tenant_id=t.id,
+            amount=body.amount,
+            paid_on=date.today(),
+            mode=body.mode,
+            reference=body.reference,
+        )
+    )
     await db.commit()
     return {"ok": True}

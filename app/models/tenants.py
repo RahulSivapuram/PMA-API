@@ -57,3 +57,6 @@ class Tenant(Base, TimestampMixin):
         _enum(TenantStatus), nullable=False, default=TenantStatus.draft
     )
     deposit_refund: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    refund_paid_on: Mapped[date | None] = mapped_column(Date)
+    refund_mode: Mapped[str | None] = mapped_column(String(30))
+    refund_reference: Mapped[str | None] = mapped_column(String(100))
