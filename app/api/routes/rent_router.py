@@ -31,7 +31,6 @@ from app.schemas.rent_schema import pay_out, scope, status_of
 from botocore.config import Config
 from dotenv import load_dotenv
 
-
 router = APIRouter(prefix="/rentCollection", tags=["rentCollection"])
 ROLES = (RoleType.super_admin, RoleType.admin, RoleType.manager, RoleType.accountant)
 
@@ -56,7 +55,7 @@ KEY_RE = re.compile(r"[a-z0-9_-]{1,40}")
 MIME = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".png": "image/png"}
 
 
-#-----------------helper functions------------------------------------
+# -----------------helper functions------------------------------------
 def due_date_for(t: Tenant, ym: str) -> date:
     y, m = map(int, _next_month(ym).split("-"))
     return date(y, m, min(t.rent_due_day, 28))
@@ -97,13 +96,13 @@ async def ensure_dues(db, tenants: list[Tenant]) -> None:
             .on_conflict_do_nothing(constraint="uq_due_tenant_month_kind")
         )
 
+
 async def _due_for(db, due_id, current):
     d = await db.get(RentDue, due_id)
     if not d:
         raise HTTPException(404, "Due not found")
     await building_for(db, d.building_id, current)
     return d
-
 
 
 def _next_month(ym: str) -> str:
@@ -128,9 +127,7 @@ def due_breakdown(
 
     days = (end - start).days + 1
 
-    rent = (
-        t.monthly_rent * days / last.day
-    ).quantize(Decimal("1"), ROUND_HALF_UP)
+    rent = (t.monthly_rent * days / last.day).quantize(Decimal("1"), ROUND_HALF_UP)
 
     maintenance = t.maintenance_charge
     parking = t.parking_charge
@@ -138,8 +135,8 @@ def due_breakdown(
     return rent, maintenance, parking
 
 
+# -------------------------------routes------------------------------------------
 
-#-------------------------------routes------------------------------------------
 
 @router.get("/get_dues")
 async def get_dues(
@@ -192,12 +189,11 @@ async def get_dues(
             ).all()
         )
     out = []
-    for d, tn, mob, un, bn,security_deposit, deposit_received in rows:
+    for d, tn, mob, un, bn, security_deposit, deposit_received in rows:
         p = paid.get(d.id) or Decimal(0)
         deposit_pending = max(
-        Decimal(0),
-            (security_deposit or Decimal(0))
-            - (deposit_received or Decimal(0)),
+            Decimal(0),
+            (security_deposit or Decimal(0)) - (deposit_received or Decimal(0)),
         )
         out.append(
             {
@@ -211,7 +207,6 @@ async def get_dues(
                 "rent_amount": float(d.rent_amount or 0),
                 "maintenance_amount": float(d.maintenance_amount or 0),
                 "parking_amount": float(d.parking_amount or 0),
-
                 "deposit_pending": float(deposit_pending),
                 "last_reminder_at": d.last_reminder_at,
                 "tenant_name": tn,
@@ -284,6 +279,7 @@ async def record_payment(
     current: User = Depends(require_roles(*ROLES)),
 ):
     if amount <= 0:
+        print("record_payment: ", amount, type(amount))
         raise HTTPException(400, "Amount must be greater than zero")
 
     if len(mode) > 30:
@@ -339,9 +335,7 @@ async def record_payment(
         p.receipt_no = f"RCP-{p.id:05d}"
 
         if data is not None and ext:
-            uploaded_path = (
-                f"payments/{p.id}/{uuid4().hex}{ext}"
-            )
+            uploaded_path = f"payments/{p.id}/{uuid4().hex}{ext}"
 
             await asyncio.to_thread(
                 s3.put_object,
@@ -372,6 +366,7 @@ async def record_payment(
         "receipt_file_name": p.receipt_file_name,
         "has_receipt": bool(p.receipt_path),
     }
+
 
 @router.get("/payments")
 async def get_all_payments(
@@ -476,6 +471,7 @@ async def get_receipt(
         "balance_after": float(d.amount - paid),
     }
 
+
 @router.get("/payments/{payment_id}/receipt")
 async def get_payment_receipt(
     payment_id: int,
@@ -512,5 +508,3 @@ async def get_payment_receipt(
             )
         },
     )
-
-

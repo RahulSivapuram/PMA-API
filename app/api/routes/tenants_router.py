@@ -270,6 +270,54 @@ async def _settlement(db: AsyncSession, t: Tenant):
     return spent, extra, owed, refund
 
 
+RESYNC_FIELDS = {
+    "lease_start",
+    "lease_end",
+    "rent_due_day",
+    "monthly_rent",
+    "maintenance_charge",
+    "parking_charge",
+}
+
+
+async def resync_dues(db, t: Tenant, prices_only: bool = False) -> list[str]:
+    """Recalculate this tenant's dues. Caller commits. Returns months skipped."""
+    today_ym = date.today().strftime("%Y-%m")
+    dues = (
+        await db.scalars(
+            select(RentDue).where(RentDue.tenant_id == t.id, RentDue.kind == "Rent")
+        )
+    ).all()
+    if not dues:
+        return []
+    paid = dict(
+        (
+            await db.execute(
+                select(RentPayment.due_id, func.sum(RentPayment.amount))
+                .where(RentPayment.due_id.in_([d.id for d in dues]))
+                .group_by(RentPayment.due_id)
+            )
+        ).all()
+    )
+
+    skipped = []
+    for d in dues:
+        if prices_only and d.month < today_ym:
+            continue
+        rent, mnt, prk = due_breakdown(t, d.month)
+        total = rent + mnt + prk
+        p = paid.get(d.id) or Decimal(0)
+        if total == 0 and p == 0:
+            await db.delete(d)
+        elif total < p:
+            skipped.append(d.month)
+        else:
+            d.rent_amount, d.maintenance_amount, d.parking_amount = rent, mnt, prk
+            d.amount = total
+            d.due_date = due_date_for(t, d.month)
+    return skipped
+
+
 # -----------------------------------------routes---------------------------------------------------------------
 
 
@@ -394,6 +442,17 @@ async def update_tenant(
 
     for k, v in data.items():
         setattr(t, k, v)
+
+        lease_changed = any(
+            k in data and getattr(t, k) != data[k]
+            for k in ("lease_start", "lease_end", "rent_due_day")
+        )
+    for k, v in data.items():
+        setattr(t, k, v)
+
+    if data.keys() & RESYNC_FIELDS:
+        await resync_dues(db, t, prices_only=not lease_changed)
+
     await db.commit()
     await db.refresh(t)
     return await _detail(db, t, unit)

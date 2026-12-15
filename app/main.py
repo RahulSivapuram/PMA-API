@@ -8,7 +8,7 @@ from app.api.routes import (
     buildings_routes,
     closing_router,
     expenses_router,
-    
+    setup_router,
     owners_routes,
     profitability_router,
     rent_router,
@@ -44,6 +44,7 @@ app.include_router(reports_router.router, prefix="/api/v1")
 app.include_router(utilities_router.router, prefix="/api/v1")
 app.include_router(profitability_router.router, prefix="/api/v1")
 app.include_router(closing_router.router, prefix="/api/v1")
+app.include_router(setup_router.router, prefix="/api/v1")
 
 
 @app.get("/health")

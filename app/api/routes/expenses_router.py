@@ -55,6 +55,14 @@ def check(b: ExpenseIn):
         raise HTTPException(400, "Paid expenses need a paid date")
 
 
+async def _get(db, expense_id, current) -> Expense:
+    e = await db.get(Expense, expense_id)
+    if not e:
+        raise HTTPException(404, "Expense not found")
+    await building_for(db, e.building_id, current)
+    return e
+
+
 @router.get("/get_expenses")
 async def get_expenses(
     building_id: int | None = None,
@@ -88,14 +96,6 @@ async def add_expense(
     db.add(e)
     await db.commit()
     return out(e)
-
-
-async def _get(db, expense_id, current) -> Expense:
-    e = await db.get(Expense, expense_id)
-    if not e:
-        raise HTTPException(404, "Expense not found")
-    await building_for(db, e.building_id, current)
-    return e
 
 
 @router.put("/{expense_id}")
