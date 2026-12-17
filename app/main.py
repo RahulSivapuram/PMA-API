@@ -25,7 +25,10 @@ app = FastAPI(title=os.getenv("APP_NAME"), version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("FRONTEND_URL")],
+    allow_origins=[
+        os.getenv("FRONTEND_URL"),
+        "property-management-application.pages.dev",
+    ],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
