@@ -18,7 +18,6 @@ class TenantUpdate(BaseModel):
     maintenance_charge: Decimal | None = Field(default=None, ge=0)
     parking_charge: Decimal | None = Field(default=None, ge=0)
     rent_due_day: int | None = Field(default=None, ge=1, le=28)
-    annual_hike_pct: Decimal | None = Field(default=None, ge=0, le=100)
     security_deposit: Decimal | None = Field(default=None, ge=0)
     deposit_received: Decimal | None = Field(default=None, ge=0)
     deposit_mode: str | None = None

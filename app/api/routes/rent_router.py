@@ -218,6 +218,8 @@ async def get_dues(
                 "status": status_of(d, p),
                 "unit_id": d.unit_id,
                 "raised_at": d.created_at,
+                "expense_amount": float(d.expense_amount or 0),
+                "utility_amount": float(d.utility_amount or 0),
             }
         )
     return out

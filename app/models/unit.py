@@ -64,8 +64,8 @@ class Unit(Base, TimestampMixin):
     deposit_months: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
-        default=2,
-        server_default="2",
+        default=3,
+        server_default="3",
     )
     status: Mapped[UnitStatus] = mapped_column(
         _enum(UnitStatus),

@@ -9,7 +9,7 @@ from app.models.role import RoleType
 from app.models.tenants import Tenant
 from app.models.unit import Unit, UnitStatus
 from app.models.user import User
-from app.schemas.units_schema import UnitsCreateRequest
+from app.schemas.units_schema import UnitUpdateRequest, UnitsCreateRequest
 
 router = APIRouter(prefix="/units", tags=["units"])
 
@@ -138,3 +138,48 @@ async def get_units(
         }
         for u, fnum, bname, tenant_name in (await db.execute(stmt)).all()
     ]
+
+
+@router.patch("/{building_id}/units/{unit_id}")
+async def update_unit(
+    building_id: int,
+    unit_id: int,
+    body: UnitUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current: User = Depends(
+        require_roles(RoleType.super_admin, RoleType.admin, RoleType.manager)
+    ),
+):
+    b = await building_for(db, building_id, current)
+    unit = await db.scalar(
+        select(Unit).where(Unit.id == unit_id, Unit.building_id == b.id)
+    )
+    if not unit:
+        raise HTTPException(404, "Unit not found")
+
+    data = body.model_dump(exclude_unset=True, exclude_none=True)
+
+    if "unit_number" in data:
+        data["unit_number"] = data["unit_number"].strip()
+        if not data["unit_number"]:
+            raise HTTPException(400, "Unit number is required")
+        clash = await db.scalar(
+            select(Unit.id).where(
+                Unit.building_id == b.id,
+                Unit.id != unit.id,
+                func.lower(Unit.unit_number) == data["unit_number"].lower(),
+            )
+        )
+        if clash:
+            raise HTTPException(409, f"Already exists: {data['unit_number']}")
+
+    auto_deposit = unit.security_deposit == unit.monthly_rent * unit.deposit_months
+
+    for key, value in data.items():
+        setattr(unit, key, value)
+
+    if auto_deposit and {"monthly_rent", "deposit_months"} & data.keys():
+        unit.security_deposit = unit.monthly_rent * unit.deposit_months
+
+    await db.commit()
+    return {"updated": unit_id}

@@ -44,3 +44,13 @@ class FloorCreate(BaseModel):
         if self.from_floor > self.to_floor:
             raise ValueError("from_floor must be less than or equal to to_floor")
         return self
+
+
+class UnitUpdateRequest(BaseModel):
+    unit_number: str | None = Field(None, min_length=1)
+    unit_type: str | None = None
+    monthly_rent: Decimal | None = Field(None, ge=0)
+    maintenance_charge: Decimal | None = Field(None, ge=0)
+    parking_fees: Decimal | None = Field(None, ge=0)
+    deposit_months: int | None = Field(None, ge=0)
+    status: UnitStatus | None = None

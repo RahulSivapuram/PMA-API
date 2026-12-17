@@ -25,26 +25,44 @@ class MeterKind(str, enum.Enum):
 class Meter(Base, TimestampMixin):
     __tablename__ = "meters"
     __table_args__ = (UniqueConstraint("unit_id", "kind", name="uq_meter_unit_kind"),)
+
     id: Mapped[int] = mapped_column(primary_key=True)
-    serial: Mapped[str] = mapped_column(
-        String(30), unique=True, nullable=False
-    )  # MTR-0011
-    name: Mapped[str] = mapped_column(String(80), nullable=False)  # TS-A101
+
     building_id: Mapped[int] = mapped_column(
-        ForeignKey("buildings.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("buildings.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
+
     unit_id: Mapped[int | None] = mapped_column(
-        ForeignKey("units.id", ondelete="CASCADE"), index=True
-    )  # NULL = common area
-    kind: Mapped[MeterKind] = mapped_column(_enum(MeterKind), nullable=False)
-    rate_per_unit: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+        ForeignKey("units.id", ondelete="CASCADE"),
+        index=True,
+    )
+
+    kind: Mapped[MeterKind] = mapped_column(
+        _enum(MeterKind),
+        nullable=False,
+    )
+
+    rate_per_unit: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2),
+        nullable=False,
+    )
+
     fixed_charge: Mapped[Decimal] = mapped_column(
-        Numeric(10, 2), nullable=False, default=0
+        Numeric(10, 2),
+        nullable=False,
+        default=0,
     )
+
     opening_reading: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2), nullable=False, default=0
+        Numeric(12, 2),
+        nullable=False,
+        default=0,
     )
+
     unit = relationship("Unit")
+
     readings = relationship(
         "MeterReading",
         back_populates="meter",
@@ -71,14 +89,15 @@ class MeterReading(Base, TimestampMixin):
     billed_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    rent_due_id: Mapped[int | None] = mapped_column(
+        ForeignKey("rent_dues.id", ondelete="SET NULL")
+    )
     meter = relationship("Meter", back_populates="readings")
 
 
 class MeterIn(BaseModel):
     buildingId: int
     kind: MeterKind
-    name: str = Field(min_length=1)
-    serial: str = Field(min_length=1)
     unitId: int | None = None
     ratePerUnit: Decimal = Field(gt=0)
     fixedCharge: Decimal = Field(default=0, ge=0)

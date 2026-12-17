@@ -32,17 +32,17 @@ class RentDue(Base, TimestampMixin):
     month: Mapped[str] = mapped_column(String(7), index=True)  # 2026-11
     kind: Mapped[str] = mapped_column(String(30), default="Rent")
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
-    rent_amount: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2), default=0
-    )
-    maintenance_amount: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2), default=0
-    )
-    parking_amount: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2), default=0
-    )
+    rent_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
+    maintenance_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
+    parking_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     due_date: Mapped[date] = mapped_column(Date)
     last_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expense_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=0, server_default="0"
+    )
+    utility_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=0, server_default="0"
+    )
 
 
 class RentPayment(Base, TimestampMixin):

@@ -69,7 +69,6 @@ class TenantIn(BaseModel):
     maintenance_charge: Decimal = Field(default=0, ge=0)
     parking_charge: Decimal | None = Field(default=None, ge=0)
     rent_due_day: int = Field(default=5, ge=1, le=28)
-    annual_hike_pct: Decimal = Field(default=0, ge=0, le=100)
     security_deposit: Decimal = Field(default=0, ge=0)
     deposit_received: Decimal = Field(default=0, ge=0)
     deposit_mode: str | None = None
@@ -141,7 +140,6 @@ def _out(t: Tenant, unit_number: str, building_name: str) -> dict:
         "maintenance_charge": float(t.maintenance_charge),
         "parking_charge": float(t.parking_charge),
         "rent_due_day": t.rent_due_day,
-        "annual_hike_pct": float(t.annual_hike_pct),
         "security_deposit": float(t.security_deposit),
         "deposit_received": float(t.deposit_received),
         "deposit_refund": float(t.deposit_refund or 0),
@@ -305,7 +303,7 @@ async def resync_dues(db, t: Tenant, prices_only: bool = False) -> list[str]:
         if prices_only and d.month < today_ym:
             continue
         rent, mnt, prk = due_breakdown(t, d.month)
-        total = rent + mnt + prk
+        total = rent + mnt + prk + (d.expense_amount or 0)
         p = paid.get(d.id) or Decimal(0)
         if total == 0 and p == 0:
             await db.delete(d)

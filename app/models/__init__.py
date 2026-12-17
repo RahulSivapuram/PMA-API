@@ -6,7 +6,7 @@ from app.models.building import Building, Floor, BuildingMonthlyStat
 from app.models.unit import Unit
 from app.models.tenants import Tenant
 from app.models.rent import RentDue, RentPayment
-from app.models.expenses import Expense
+from app.models.expenses import Expense, ExpenseSplit
 from app.models.utilities import Meter, MeterReading
-from app.models.tenantexpensepayment import TenantExpensePayment,TenantExpense
+from app.models.tenantexpensepayment import TenantExpensePayment, TenantExpense
 from app.models.montlyclosing import MonthClosing
