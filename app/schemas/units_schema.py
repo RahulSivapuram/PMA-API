@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.models.unit import UnitStatus
+
 
 class UnitIn(BaseModel):
     unit_number: str = Field(max_length=30)

@@ -9,6 +9,7 @@ from app.database.session import get_db
 from app.models.building import Building
 from app.models.expenses import Expense
 from app.models.rent import RentDue, RentPayment
+from app.models.reservation import Reservation
 from app.models.role import RoleType
 from app.models.tenants import Tenant
 from app.models.unit import Unit
@@ -50,6 +51,7 @@ def _total(rows, keys):
 
 async def pnl(db, blds, d1, d2):
     ids = [b[0] for b in blds]
+
     inc = await _sum_by_building(
         db,
         RentPayment.amount,
@@ -57,6 +59,17 @@ async def pnl(db, blds, d1, d2):
         RentPayment.building_id.in_(ids),
         RentPayment.paid_on.between(d1, d2),
     )
+
+    # Include forfeited reservation amounts in collected income
+    forfeited = await _sum_by_building(
+        db,
+        Reservation.amount,
+        Reservation.building_id,
+        Reservation.building_id.in_(ids),
+        Reservation.status == "forfeited",
+        Reservation.forfeited_on.between(d1, d2),
+    )
+
     exp = await _sum_by_building(
         db,
         Expense.amount,
@@ -64,14 +77,15 @@ async def pnl(db, blds, d1, d2):
         Expense.building_id.in_(ids),
         Expense.expense_date.between(d1, d2),
     )
+
     rows = []
     for bid, name in blds:
-        rent, util, e = (
-            inc.get(bid, 0),
-            0.0,
-            exp.get(bid, 0),
-        )  # utilities: no backend yet
+        rent = inc.get(bid, 0) + forfeited.get(bid, 0)
+        util = 0.0
+        e = exp.get(bid, 0)
+
         total = rent + util
+
         rows.append(
             {
                 "building": name,
@@ -83,9 +97,11 @@ async def pnl(db, blds, d1, d2):
                 "margin": round((total - e) * 100 / total) if total else 0,
             }
         )
+
     t = _total(rows, ["rent", "utility", "income", "expenses", "net"])
     t["building"] = "All buildings"
     t["margin"] = round(t["net"] * 100 / t["income"]) if t["income"] else 0
+
     cols = [
         col("building", "Building"),
         col("rent", "Rent and maintenance", "inr"),
@@ -95,11 +111,13 @@ async def pnl(db, blds, d1, d2):
         col("net", "Net operating income", "inr"),
         col("margin", "Margin", "pct"),
     ]
+
     return cols, rows, t
 
 
 async def rent(db, blds, d1, d2):
     ids = [b[0] for b in blds]
+
     raised = await _sum_by_building(
         db,
         RentDue.amount,
@@ -107,6 +125,7 @@ async def rent(db, blds, d1, d2):
         RentDue.building_id.in_(ids),
         RentDue.due_date.between(d1, d2),
     )
+
     got = await _sum_by_building(
         db,
         RentPayment.amount,
@@ -115,21 +134,36 @@ async def rent(db, blds, d1, d2):
         RentDue.due_date.between(d1, d2),
         RentPayment.due_id == RentDue.id,
     )
+
+    # Include forfeited reservation amounts in collected
+    forfeited = await _sum_by_building(
+        db,
+        Reservation.amount,
+        Reservation.building_id,
+        Reservation.building_id.in_(ids),
+        Reservation.status == "forfeited",
+        Reservation.forfeited_on.between(d1, d2),
+    )
+
     rows = []
     for bid, name in blds:
-        r, c = raised.get(bid, 0), got.get(bid, 0)
+        r = raised.get(bid, 0)
+        c = got.get(bid, 0) + forfeited.get(bid, 0)
+
         rows.append(
             {
                 "building": name,
                 "raised": r,
                 "collected": c,
-                "pending": r - c,
+                "pending": r - got.get(bid, 0),
                 "pct": round(c * 100 / r) if r else 0,
             }
         )
+
     t = _total(rows, ["raised", "collected", "pending"])
     t["building"] = "All buildings"
     t["pct"] = round(t["collected"] * 100 / t["raised"]) if t["raised"] else 0
+
     cols = [
         col("building", "Building"),
         col("raised", "Rent raised", "inr"),
@@ -137,6 +171,7 @@ async def rent(db, blds, d1, d2):
         col("pending", "Pending", "inr"),
         col("pct", "Collected %", "pct"),
     ]
+
     return cols, rows, t
 
 
@@ -235,6 +270,9 @@ KINDS = {
     "dues": ("Dues and pending", dues),
     "expenses": ("Expenses", expenses),
 }
+
+
+# ---------------------------------------------------routes-------------------------------------------------------------------------
 
 
 @router.get("/{kind}")

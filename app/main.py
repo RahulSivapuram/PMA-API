@@ -8,6 +8,7 @@ from app.api.routes import (
     buildings_routes,
     closing_router,
     expenses_router,
+    reservations_router,
     setup_router,
     owners_routes,
     profitability_router,
@@ -27,7 +28,6 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         os.getenv("FRONTEND_URL"),
-        "property-management-application.pages.dev",
     ],
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -48,6 +48,7 @@ app.include_router(utilities_router.router, prefix="/api/v1")
 app.include_router(profitability_router.router, prefix="/api/v1")
 app.include_router(closing_router.router, prefix="/api/v1")
 app.include_router(setup_router.router, prefix="/api/v1")
+app.include_router(reservations_router.router, prefix="/api/v1")
 
 
 @app.get("/health")

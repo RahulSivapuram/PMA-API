@@ -289,6 +289,15 @@ async def record_payment(
 
     d = await _due_for(db, due_id, current)
 
+    if mode.strip().lower() == "cash" and current.role.role_name not in (
+        RoleType.admin,
+        RoleType.super_admin,
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only Admin and Super Admin can record cash payments.",
+        )
+
     paid = await db.scalar(
         select(func.coalesce(func.sum(RentPayment.amount), 0)).where(
             RentPayment.due_id == d.id

@@ -53,9 +53,8 @@ async def addOwner(
         return {"message": "Owner created successfully"}
 
     except HTTPException:
-        raise HTTPException(
-            status.HTTP_500_INTERNAL_SERVER_ERROR, "Owner creation failed"
-        )
+        await db.rollback()
+        raise
     except SQLAlchemyError:
         await db.rollback()
         raise HTTPException(

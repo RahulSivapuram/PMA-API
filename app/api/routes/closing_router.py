@@ -21,6 +21,7 @@ from app.models.building import Building
 from app.models.expenses import Expense, ExpenseStatus
 from app.models.montlyclosing import MonthClosing
 from app.models.rent import RentDue, RentPayment
+from app.models.reservation import Reservation
 from app.models.role import RoleType
 from app.models.tenants import Tenant
 from app.models.unit import Unit
@@ -111,6 +112,23 @@ def _compute(db: AsyncSession, owner_id: int, p: date) -> dict:
     ).all()
     for bid, n, amt in pay:
         stats[bid]["collected"] = _f(amt)
+
+    forfeited = db.execute(
+        select(
+            Reservation.building_id,
+            func.sum(Reservation.amount),
+        )
+        .where(
+            Reservation.building_id.in_(ids),
+            Reservation.status == "forfeited",
+            Reservation.forfeited_on >= p,
+            Reservation.forfeited_on < nxt,
+        )
+        .group_by(Reservation.building_id)
+    ).all()
+
+    for bid, amt in forfeited:
+        stats[bid]["collected"] += _f(amt)
     receipts_n, receipts_amt = sum(r[1] for r in pay), sum(_f(r[2]) for r in pay)
     no_receipt = (
         db.scalar(
@@ -275,6 +293,7 @@ async def _live(db: AsyncSession, oid: int, p: date) -> dict:
     )  # reuses sync queries
 
 
+# ------------------------------------routes------------------------------------------------------------
 @router.get("/{month}")
 async def get_closing(
     month: str,

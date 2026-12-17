@@ -10,3 +10,4 @@ from app.models.expenses import Expense, ExpenseSplit
 from app.models.utilities import Meter, MeterReading
 from app.models.tenantexpensepayment import TenantExpensePayment, TenantExpense
 from app.models.montlyclosing import MonthClosing
+from app.models.reservation import Reservation

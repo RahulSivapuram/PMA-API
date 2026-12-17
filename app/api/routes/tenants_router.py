@@ -763,6 +763,15 @@ async def pay_extra(
     t, _ = await _tenant_for(db, tenant_id, current)
     if t.status == TenantStatus.ended:
         raise HTTPException(400, "Lease already ended")
+
+    if body.mode.strip().lower() == "cash" and current.role.role_name not in (
+        RoleType.admin,
+        RoleType.super_admin,
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Only Admin and Super Admin can record cash payments.",
+        )
     _, _, owed, _ = await _settlement(db, t)
     if owed <= 0:
         raise HTTPException(400, "Nothing is owed")
